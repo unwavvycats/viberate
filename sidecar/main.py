@@ -5,7 +5,7 @@ from sidecar.typer import WindowTyper
 
 app = FastAPI()
 
-transcriber = WhisperTranscriber(model_size="small", compute_type="int8")
+transcriber = WhisperTranscriber(model_size="medium", compute_type="int8")
 window_typer = WindowTyper()
 
 
