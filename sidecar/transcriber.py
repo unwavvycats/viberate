@@ -1,5 +1,6 @@
 # sidecar/transcriber.py
 import io
+import re
 import tempfile
 import os
 from faster_whisper import WhisperModel
@@ -39,7 +40,10 @@ class WhisperTranscriber:
                 initial_prompt=prompt,
                 condition_on_previous_text=False,
             )
-            text = "".join(seg.text for seg in segments).strip()
+            raw = "".join(seg.text for seg in segments).strip()
+            # Ensure a space before any uppercase letter immediately following a lowercase letter
+            # (fixes Whisper dropping spaces at language-switch boundaries, e.g. "EnglishAku")
+            text = re.sub(r'([a-z])([A-Z])', r'\1 \2', raw)
             return {
                 "text": text,
                 "language": info.language,
