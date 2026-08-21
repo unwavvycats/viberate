@@ -20,8 +20,9 @@ class WhisperTranscriber:
         """
         lang_param = None if language in ("auto", "mixed") else language
         prompt = (
-            "The speaker may switch between English and Indonesian (Bahasa Indonesia) "
-            "within the same sentence."
+            "Halo, aku mau ngobrol soal ini. This is a conversation in Indonesian and English only. "
+            "Tidak ada bahasa lain selain bahasa Indonesia dan bahasa Inggris. "
+            "No Korean, no Japanese, no Chinese — only Indonesian and English."
             if language == "mixed"
             else None
         )
