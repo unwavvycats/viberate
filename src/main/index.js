@@ -136,12 +136,13 @@ function registerHotkey() {
 ipcMain.on('viberate:transcription-done', () => {
   appState = 'idle'
   setTrayIcon('idle')
-  // Overlay hides itself after showing the 'done' state
+  overlayWindow?.hide()
 })
 
 ipcMain.on('viberate:transcription-error', () => {
   appState = 'idle'
   setTrayIcon('idle')
+  overlayWindow?.hide()
 })
 
 ipcMain.on('viberate:open-settings', () => {

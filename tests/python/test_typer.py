@@ -18,7 +18,7 @@ def test_type_text_saves_and_restores_clipboard(monkeypatch):
 
     monkeypatch.setattr("win32gui.SetForegroundWindow", lambda h: call_log.append(("focus", h)))
     monkeypatch.setattr("win32clipboard.OpenClipboard", lambda: None)
-    monkeypatch.setattr("win32clipboard.GetClipboardData", lambda fmt: b"original")
+    monkeypatch.setattr("win32clipboard.GetClipboardData", lambda fmt: "original")
     monkeypatch.setattr("win32clipboard.CloseClipboard", lambda: None)
     monkeypatch.setattr("win32clipboard.EmptyClipboard", lambda: None)
     monkeypatch.setattr("win32clipboard.SetClipboardData", lambda fmt, data: call_log.append(("set", data)))
@@ -35,4 +35,4 @@ def test_type_text_saves_and_restores_clipboard(monkeypatch):
     assert hotkey_calls[0][1] == ("ctrl", "v")
     # Clipboard should be restored to original
     set_calls = [c for c in call_log if c[0] == "set"]
-    assert set_calls[-1][1] == b"original"
+    assert set_calls[-1][1] == "original"

@@ -18,7 +18,7 @@ class WindowTyper:
 
         try:
             # Copy transcribed text to clipboard
-            self._set_clipboard(text.encode("utf-8"))
+            self._set_clipboard(text)
 
             # Restore focus to target window
             win32gui.SetForegroundWindow(hwnd)
@@ -36,7 +36,7 @@ class WindowTyper:
         try:
             win32clipboard.OpenClipboard()
             try:
-                return win32clipboard.GetClipboardData(win32con.CF_TEXT)
+                return win32clipboard.GetClipboardData(win32con.CF_UNICODETEXT)
             except Exception:
                 return None
             finally:
@@ -44,8 +44,8 @@ class WindowTyper:
         except Exception:
             return None
 
-    def _set_clipboard(self, data: bytes) -> None:
+    def _set_clipboard(self, data: str) -> None:
         win32clipboard.OpenClipboard()
         win32clipboard.EmptyClipboard()
-        win32clipboard.SetClipboardData(win32con.CF_TEXT, data)
+        win32clipboard.SetClipboardData(win32con.CF_UNICODETEXT, data)
         win32clipboard.CloseClipboard()
