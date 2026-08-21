@@ -28,7 +28,7 @@ async def transcribe(
 ):
     audio_bytes = await audio.read()
     result = transcriber.transcribe(audio_bytes, language=language)
-    if result["text"]:
+    if result["text"] and hwnd:
         window_typer.type_text(result["text"], hwnd)
     return result
 
