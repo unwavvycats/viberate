@@ -9,6 +9,7 @@ let tray = null
 let appState = 'idle'   // 'idle' | 'recording' | 'transcribing'
 let capturedHwnd = null
 let sidecarStatus = null  // stored so late-loading windows still get the status
+let currentLanguage = 'auto'  // 'auto' | 'en' | 'id' | 'mixed'
 
 // --- Window creation ---
 
@@ -124,7 +125,7 @@ function registerHotkey() {
       appState = 'transcribing'
       setTrayIcon('transcribing')
       // Pass hwnd so renderer can send it directly to the sidecar
-      overlayWindow.webContents.send('viberate:stop-recording', { hwnd: capturedHwnd })
+      overlayWindow.webContents.send('viberate:stop-recording', { hwnd: capturedHwnd, language: currentLanguage })
       // Renderer POSTs to sidecar directly; notifies us when done via IPC
     }
     // If transcribing: ignore Home press
@@ -143,6 +144,10 @@ ipcMain.on('viberate:transcription-error', () => {
   appState = 'idle'
   setTrayIcon('idle')
   overlayWindow?.hide()
+})
+
+ipcMain.on('viberate:set-language', (_, lang) => {
+  currentLanguage = lang
 })
 
 ipcMain.on('viberate:open-settings', () => {

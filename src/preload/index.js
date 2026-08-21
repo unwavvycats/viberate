@@ -27,4 +27,5 @@ contextBridge.exposeInMainWorld('viberate', {
   notifyTranscriptionDone: (result) => ipcRenderer.send('viberate:transcription-done', result),
   notifyTranscriptionError: (msg) => ipcRenderer.send('viberate:transcription-error', msg),
   openSettings: () => ipcRenderer.send('viberate:open-settings'),
+  setLanguage: (lang) => ipcRenderer.send('viberate:set-language', lang),
 })

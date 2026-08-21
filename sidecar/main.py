@@ -24,9 +24,10 @@ def capture_window():
 async def transcribe(
     audio: UploadFile = File(...),
     hwnd: int = Form(...),
+    language: str = Form("auto"),
 ):
     audio_bytes = await audio.read()
-    result = transcriber.transcribe(audio_bytes)
+    result = transcriber.transcribe(audio_bytes, language=language)
     if result["text"]:
         window_typer.type_text(result["text"], hwnd)
     return result

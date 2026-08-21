@@ -40,7 +40,7 @@ export default function App() {
     }
   }, [startRecording])
 
-  const handleStopRecording = useCallback(async ({ hwnd } = {}) => {
+  const handleStopRecording = useCallback(async ({ hwnd, language } = {}) => {
     setOverlayState('thinking')
     const blob = await stopRecording()
 
@@ -55,6 +55,7 @@ export default function App() {
       const form = new FormData()
       form.append('audio', blob, 'clip.wav')
       form.append('hwnd', String(hwnd ?? ''))
+      form.append('language', language ?? 'auto')
 
       const res = await fetchWithTimeout(
         `${SIDECAR_URL}/transcribe`,

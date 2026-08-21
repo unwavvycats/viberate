@@ -1,7 +1,24 @@
 // src/renderer/src/components/Settings.jsx
-import React from 'react'
+import React, { useState } from 'react'
+
+const LANGUAGE_OPTIONS = [
+  { value: 'auto',  label: 'Auto-detect' },
+  { value: 'en',    label: 'English' },
+  { value: 'id',    label: 'Indonesian' },
+  { value: 'mixed', label: 'Mixed (EN+ID)', hint: 'For sentences that switch between English and Indonesian' },
+]
 
 export default function Settings({ sidecarStatus }) {
+  const [language, setLanguage] = useState(
+    () => localStorage.getItem('viberate:language') ?? 'auto'
+  )
+
+  function handleLanguageChange(value) {
+    setLanguage(value)
+    localStorage.setItem('viberate:language', value)
+    window.viberate?.setLanguage(value)
+  }
+
   return (
     <div className="min-h-screen bg-[#0e0e10] text-white font-archivo p-8">
       {/* Header */}
@@ -23,16 +40,21 @@ export default function Settings({ sidecarStatus }) {
 
         {/* Language */}
         <Section title="Language">
-          <div className="space-y-2">
-            {['Auto-detect', 'English', 'Indonesian'].map((lang) => (
-              <label key={lang} className="flex items-center gap-3 cursor-pointer">
+          <div className="space-y-3">
+            {LANGUAGE_OPTIONS.map(({ value, label, hint }) => (
+              <label key={value} className="flex items-start gap-3 cursor-pointer">
                 <input
                   type="radio"
                   name="language"
-                  defaultChecked={lang === 'Auto-detect'}
-                  className="accent-indigo-500"
+                  value={value}
+                  checked={language === value}
+                  onChange={() => handleLanguageChange(value)}
+                  className="accent-indigo-500 mt-0.5 shrink-0"
                 />
-                <span className="text-sm text-zinc-300">{lang}</span>
+                <span>
+                  <span className="text-sm text-zinc-300">{label}</span>
+                  {hint && <span className="block text-xs text-zinc-600 mt-0.5">{hint}</span>}
+                </span>
               </label>
             ))}
           </div>
