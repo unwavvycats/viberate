@@ -5,6 +5,7 @@
 
 const { spawn } = require('child_process')
 const path = require('path')
+const fs = require('fs')
 
 const SIDECAR_PORT = 7331
 const SIDECAR_URL = `http://127.0.0.1:${SIDECAR_PORT}`
@@ -12,15 +13,33 @@ const SIDECAR_URL = `http://127.0.0.1:${SIDECAR_PORT}`
 let proc = null
 
 /**
+ * Returns the spawn config for the sidecar.
+ * Production: uses the PyInstaller-bundled exe in resources/sidecar/.
+ * Development: uses system Python.
+ */
+function getSidecarSpawn() {
+  const bundledExe = path.join(
+    process.resourcesPath || '',
+    'sidecar',
+    'viberate-sidecar.exe'
+  )
+  if (fs.existsSync(bundledExe)) {
+    return { cmd: bundledExe, args: [], opts: { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true } }
+  }
+  return {
+    cmd: 'python',
+    args: ['-m', 'sidecar.main'],
+    opts: { cwd: path.join(__dirname, '../..'), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }
+  }
+}
+
+/**
  * Spawns the Python sidecar and waits until /health responds OK.
  * @returns {Promise<void>}
  */
 async function startSidecar() {
-  proc = spawn('python', ['-m', 'sidecar.main'], {
-    cwd: path.join(__dirname, '../..'),
-    stdio: ['ignore', 'pipe', 'pipe'],
-    windowsHide: true
-  })
+  const { cmd, args, opts } = getSidecarSpawn()
+  proc = spawn(cmd, args, opts)
 
   proc.stdout.on('data', (d) => {
     if (process.env.NODE_ENV === 'development') {
@@ -49,7 +68,7 @@ async function startSidecar() {
  * @param {number} delayMs
  * @returns {Promise<void>}
  */
-async function waitForHealth(retries = 40, delayMs = 500) {
+async function waitForHealth(retries = 120, delayMs = 1000) {
   for (let i = 0; i < retries; i++) {
     try {
       const res = await fetch(`${SIDECAR_URL}/health`)

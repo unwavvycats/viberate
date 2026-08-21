@@ -1,6 +1,9 @@
 node_modules/
 out/
 dist/
+release/
+sidecar/dist/
+sidecar/build/
 __pycache__/
 *.pyc
 *.pyo

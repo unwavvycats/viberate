@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
-    "dist": "npm run build && electron-builder",
+    "build:sidecar": "pyinstaller sidecar.spec --distpath sidecar/dist --workpath sidecar/build --noconfirm",
+    "dist": "npm run build:sidecar && npm run build && electron-builder",
     "test": "vitest run"
   },
   "dependencies": {
@@ -34,11 +35,18 @@
       "target": "nsis",
       "icon": "resources/icons/icon.ico"
     },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": false,
+      "createStartMenuShortcut": true
+    },
     "directories": {
-      "output": "dist"
+      "output": "release"
     },
     "extraResources": [
-      { "from": "resources/icons", "to": "icons" }
+      { "from": "resources/icons", "to": "icons" },
+      { "from": "sidecar/dist/viberate-sidecar", "to": "sidecar", "filter": ["**/*"] }
     ]
   }
 }

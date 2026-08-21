@@ -160,6 +160,11 @@ ipcMain.on('viberate:open-settings', () => {
 // --- App lifecycle ---
 
 app.whenReady().then(async () => {
+  // Register for auto-launch on Windows login (packaged builds only)
+  if (app.isPackaged) {
+    app.setLoginItemSettings({ openAtLogin: true })
+  }
+
   createOverlayWindow()
   createSettingsWindow()
   createTray()
