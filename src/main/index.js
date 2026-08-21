@@ -1,87 +1,148 @@
 // src/main/index.js
-// Task 7: Overlay + Settings window creation and sidecar startup.
-// NOTE: This file will be fully replaced in Task 8 (hotkey + recording logic).
-const { app, BrowserWindow, screen, ipcMain } = require('electron')
+const { app, BrowserWindow, screen, ipcMain, globalShortcut, Tray, Menu, nativeImage } = require('electron')
 const path = require('path')
-const { startSidecar, stopSidecar } = require('./sidecarManager')
+const { startSidecar, stopSidecar, captureWindow } = require('./sidecarManager')
 
 let overlayWindow = null
 let settingsWindow = null
+let tray = null
+let appState = 'idle'   // 'idle' | 'recording' | 'transcribing'
+let capturedHwnd = null
+let sidecarStatus = null  // stored so late-loading windows still get the status
 
-// ---------------------------------------------------------------------------
-// Window factories
-// ---------------------------------------------------------------------------
+// --- Window creation ---
 
 function createOverlayWindow() {
   const { width, height } = screen.getPrimaryDisplay().workAreaSize
-  const W = 260
-  const H = 56
-  const x = Math.floor((width - W) / 2)
-  const y = height - H - 16
-
+  const W = 260, H = 56
   overlayWindow = new BrowserWindow({
-    width: W,
-    height: H,
-    x,
-    y,
-    frame: false,
-    transparent: true,
-    alwaysOnTop: true,
-    skipTaskbar: true,
-    resizable: false,
-    focusable: false,
-    show: false,
+    width: W, height: H,
+    x: Math.floor((width - W) / 2),
+    y: height - H - 16,
+    frame: false, transparent: true, alwaysOnTop: true,
+    skipTaskbar: true, resizable: false, focusable: false, show: false,
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-    },
+      contextIsolation: true, nodeIntegration: false,
+    }
   })
 
-  if (process.env.NODE_ENV === 'development') {
-    overlayWindow.loadURL('http://localhost:5173/?window=overlay')
-  } else {
-    overlayWindow.loadFile(
-      path.join(__dirname, '../renderer/index.html'),
-      { query: { window: 'overlay' } }
-    )
-  }
+  const url = process.env.NODE_ENV === 'development'
+    ? 'http://localhost:5173/?window=overlay'
+    : `file://${path.join(__dirname, '../renderer/index.html')}?window=overlay`
+  overlayWindow.loadURL(url)
+
+  // Race condition fix: send status after window has finished loading
+  overlayWindow.webContents.on('did-finish-load', () => {
+    if (sidecarStatus !== null) {
+      overlayWindow.webContents.send('viberate:sidecar-status', sidecarStatus)
+    }
+  })
 }
 
 function createSettingsWindow() {
   settingsWindow = new BrowserWindow({
-    width: 800,
-    height: 500,
-    show: false,
-    backgroundColor: '#0e0e10',
+    width: 800, height: 500, minWidth: 600, minHeight: 400,
+    show: false, backgroundColor: '#0e0e10',
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
-      contextIsolation: true,
-      nodeIntegration: false,
-    },
+      contextIsolation: true, nodeIntegration: false,
+    }
   })
-
   settingsWindow.setMenuBarVisibility(false)
 
-  if (process.env.NODE_ENV === 'development') {
-    settingsWindow.loadURL('http://localhost:5173/?window=settings')
-  } else {
-    settingsWindow.loadFile(
-      path.join(__dirname, '../renderer/index.html'),
-      { query: { window: 'settings' } }
-    )
-  }
+  const url = process.env.NODE_ENV === 'development'
+    ? 'http://localhost:5173/?window=settings'
+    : `file://${path.join(__dirname, '../renderer/index.html')}?window=settings`
+  settingsWindow.loadURL(url)
 
-  // Hide instead of closing — keeps the window alive for quick re-open
-  settingsWindow.on('close', (e) => {
-    e.preventDefault()
-    settingsWindow.hide()
+  settingsWindow.on('close', (e) => { e.preventDefault(); settingsWindow.hide() })
+
+  // Race condition fix: send status after window has finished loading
+  settingsWindow.webContents.on('did-finish-load', () => {
+    if (sidecarStatus !== null) {
+      settingsWindow.webContents.send('viberate:sidecar-status', sidecarStatus)
+    }
   })
 }
 
-// ---------------------------------------------------------------------------
-// IPC handlers
-// ---------------------------------------------------------------------------
+// --- Tray ---
+
+function iconPath(name) {
+  return path.join(__dirname, '../../resources/icons', `${name}.png`)
+}
+
+function createTray() {
+  tray = new Tray(iconPath('tray-idle'))
+  tray.setToolTip('Viberate')
+  rebuildTrayMenu()
+  tray.on('double-click', () => {
+    settingsWindow.show()
+    settingsWindow.focus()
+  })
+}
+
+function rebuildTrayMenu() {
+  const menu = Menu.buildFromTemplate([
+    { label: 'Settings', click: () => { settingsWindow.show(); settingsWindow.focus() } },
+    { label: appState === 'idle' ? 'Viberate — Idle' : `Viberate — ${appState}`, enabled: false },
+    { type: 'separator' },
+    { label: 'Quit', click: () => app.exit(0) }
+  ])
+  tray.setContextMenu(menu)
+}
+
+function setTrayIcon(state) {
+  const map = {
+    idle: 'tray-idle',
+    recording: 'tray-recording',
+    transcribing: 'tray-transcribing',
+    error: 'tray-error'
+  }
+  tray.setImage(iconPath(map[state] || 'tray-idle'))
+  rebuildTrayMenu()
+}
+
+// --- Hotkey state machine ---
+
+function registerHotkey() {
+  globalShortcut.register('Home', async () => {
+    if (appState === 'idle') {
+      // Capture foreground window BEFORE showing overlay
+      try {
+        const { hwnd } = await captureWindow()
+        capturedHwnd = hwnd
+      } catch {
+        capturedHwnd = 0
+      }
+      appState = 'recording'
+      setTrayIcon('recording')
+      overlayWindow.showInactive()
+      overlayWindow.webContents.send('viberate:start-recording')
+
+    } else if (appState === 'recording') {
+      appState = 'transcribing'
+      setTrayIcon('transcribing')
+      // Pass hwnd so renderer can send it directly to the sidecar
+      overlayWindow.webContents.send('viberate:stop-recording', { hwnd: capturedHwnd })
+      // Renderer POSTs to sidecar directly; notifies us when done via IPC
+    }
+    // If transcribing: ignore Home press
+  })
+}
+
+// --- IPC from renderer ---
+
+ipcMain.on('viberate:transcription-done', () => {
+  appState = 'idle'
+  setTrayIcon('idle')
+  // Overlay hides itself after showing the 'done' state
+})
+
+ipcMain.on('viberate:transcription-error', () => {
+  appState = 'idle'
+  setTrayIcon('idle')
+})
 
 ipcMain.on('viberate:open-settings', () => {
   if (settingsWindow) {
@@ -90,35 +151,40 @@ ipcMain.on('viberate:open-settings', () => {
   }
 })
 
-// ---------------------------------------------------------------------------
-// App lifecycle
-// ---------------------------------------------------------------------------
+// --- App lifecycle ---
 
 app.whenReady().then(async () => {
   createOverlayWindow()
   createSettingsWindow()
+  createTray()
+  registerHotkey()
 
   try {
     await startSidecar()
-    overlayWindow.webContents.send('viberate:sidecar-status', 'ready')
-    settingsWindow.webContents.send('viberate:sidecar-status', 'ready')
+    sidecarStatus = 'ready'
+    // Windows receive status via did-finish-load; if already loaded, send now
+    if (overlayWindow.webContents.getURL()) {
+      overlayWindow.webContents.send('viberate:sidecar-status', sidecarStatus)
+    }
+    if (settingsWindow.webContents.getURL()) {
+      settingsWindow.webContents.send('viberate:sidecar-status', sidecarStatus)
+    }
   } catch (err) {
     console.error('[main] sidecar failed to start:', err.message)
-    overlayWindow.webContents.send('viberate:sidecar-status', 'error')
-    settingsWindow.webContents.send('viberate:sidecar-status', 'error')
+    sidecarStatus = 'error'
+    setTrayIcon('error')
+    if (overlayWindow.webContents.getURL()) {
+      overlayWindow.webContents.send('viberate:sidecar-status', sidecarStatus)
+    }
+    if (settingsWindow.webContents.getURL()) {
+      settingsWindow.webContents.send('viberate:sidecar-status', sidecarStatus)
+    }
   }
 })
 
-app.on('before-quit', () => stopSidecar())
+app.on('before-quit', () => {
+  globalShortcut.unregisterAll()
+  stopSidecar()
+})
 
-// Keep app alive even when all windows are hidden (overlay + settings both hidden at start)
-app.on('window-all-closed', () => { /* intentional no-op — stay resident */ })
-
-// ---------------------------------------------------------------------------
-// Exports for Task 8 to access window references
-// ---------------------------------------------------------------------------
-
-module.exports = {
-  getOverlayWindow: () => overlayWindow,
-  getSettingsWindow: () => settingsWindow,
-}
+app.on('window-all-closed', () => { /* stay alive in tray */ })
