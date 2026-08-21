@@ -5,13 +5,14 @@ from sidecar.typer import WindowTyper
 
 app = FastAPI()
 
-transcriber = WhisperTranscriber(model_size="medium", compute_type="int8")
+MODEL_SIZE = "medium"
+transcriber = WhisperTranscriber(model_size=MODEL_SIZE, compute_type="int8")
 window_typer = WindowTyper()
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "model": "small"}
+    return {"status": "ok", "model": MODEL_SIZE}
 
 
 @app.get("/capture-window")
