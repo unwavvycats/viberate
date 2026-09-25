@@ -9,7 +9,9 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve('src/main/index.js'),
-          sidecarManager: resolve('src/main/sidecarManager.js')
+          sidecarManager: resolve('src/main/sidecarManager.js'),
+          settings: resolve('src/main/settings.js'),
+          logger: resolve('src/main/logger.js')
         }
       }
     }

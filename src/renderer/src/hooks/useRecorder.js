@@ -26,7 +26,7 @@ export default function useRecorder() {
   function stopRecording() {
     return new Promise((resolve) => {
       const recorder = mediaRecorderRef.current
-      if (!recorder) return resolve(null)
+      if (!recorder || recorder.state === 'inactive') return resolve(null)
 
       recorder.onstop = () => {
         const elapsed = Date.now() - startTimeRef.current

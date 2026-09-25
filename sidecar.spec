@@ -2,8 +2,10 @@
 # Run from viberate/ project root:
 #   pyinstaller sidecar.spec
 #
-# Output: dist/viberate-sidecar/ (directory with viberate-sidecar.exe)
+# Output: sidecar/dist/viberate-sidecar/ (directory with viberate-sidecar.exe)
 # electron-builder then copies this into resources/sidecar/
+
+from PyInstaller.utils.hooks import collect_data_files
 
 block_cipher = None
 
@@ -11,7 +13,7 @@ a = Analysis(
     ['sidecar/main.py'],
     pathex=['.'],          # project root — lets Python resolve 'sidecar.*' imports
     binaries=[],
-    datas=[],
+    datas=collect_data_files('faster_whisper'),
     hiddenimports=[
         # uvicorn internals (not auto-discovered)
         'uvicorn.logging',
@@ -42,7 +44,6 @@ a = Analysis(
         'huggingface_hub',
         'huggingface_hub.utils._headers',
         'tokenizers',
-        'soundfile',
         'numpy',
         # pywin32
         'win32api',
@@ -76,7 +77,7 @@ exe = EXE(
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
-    upx=True,
+    upx=False,          # UPX can corrupt ctranslate2/onnx DLLs
     console=False,        # no console window in production
     disable_windowed_traceback=False,
     argv_emulation=False,
@@ -91,7 +92,7 @@ coll = COLLECT(
     a.zipfiles,
     a.datas,
     strip=False,
-    upx=True,
+    upx=False,          # UPX can corrupt ctranslate2/onnx DLLs
     upx_exclude=[],
     name='viberate-sidecar',
 )

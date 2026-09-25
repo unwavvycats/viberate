@@ -24,6 +24,8 @@ beforeEach(() => {
     stopCallback = null
     const recorder = {
       ...mockMediaRecorder,
+      // Like a real MediaRecorder, report 'recording' once started
+      start(...args) { this.state = 'recording'; return mockStart(...args) },
       set ondataavailable(cb) { dataAvailableCallback = cb },
       set onstop(cb) { stopCallback = cb },
     }

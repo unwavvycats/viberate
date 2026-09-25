@@ -1,7 +1,7 @@
 // src/renderer/src/components/Overlay.jsx
 import React from 'react'
 
-export default function Overlay({ state }) {
+export default function Overlay({ state, message }) {
   if (state === 'idle') return null
 
   return (
@@ -33,6 +33,13 @@ export default function Overlay({ state }) {
         <>
           <Spinner />
           <span>Thinking...</span>
+        </>
+      )}
+
+      {state === 'error' && (
+        <>
+          <span className="text-amber-400">!</span>
+          <span>{message || 'Something went wrong'}</span>
         </>
       )}
 

@@ -28,3 +28,8 @@ it('listening state has red indicator element', () => {
   const dot = container.querySelector('[data-testid="recording-dot"]')
   expect(dot).toBeInTheDocument()
 })
+
+it('shows the error message in error state', () => {
+  render(<Overlay state="error" message="Transcription timed out" />)
+  expect(screen.getByText('Transcription timed out')).toBeInTheDocument()
+})

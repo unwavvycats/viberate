@@ -1,84 +1,115 @@
 // src/main/sidecarManager.js
 // Electron main-process sidecar manager.
-// Spawns the Python FastAPI sidecar and exposes HTTP helpers.
-// Node 20 (Electron 29) provides native fetch and FormData — no extra deps.
+// Spawns the Python FastAPI sidecar, restarts it if it crashes, and exposes HTTP helpers.
+// Node 20 (Electron 29) provides native fetch — no extra deps.
 
 const { spawn } = require('child_process')
 const path = require('path')
 const fs = require('fs')
+const { log, logFile } = require('./logger')
 
-const SIDECAR_PORT = 7331
+const SIDECAR_PORT = Number(process.env.VIBERATE_PORT) || 7331
 const SIDECAR_URL = `http://127.0.0.1:${SIDECAR_PORT}`
+const HEALTH_TIMEOUT_S = 180   // loading the medium model from a slow disk can take a while
+const MAX_RESTARTS = 3
 
 let proc = null
+let stopping = false
+let restarts = 0
+let statusListener = () => {}
 
 /**
  * Returns the spawn config for the sidecar.
- * Production: uses the PyInstaller-bundled exe in resources/sidecar/.
- * Development: uses system Python.
+ * Production: uses the PyInstaller-bundled exe and model in resources/.
+ * Development: uses system Python (model comes from the HuggingFace cache or models/).
  */
 function getSidecarSpawn() {
-  const bundledExe = path.join(
-    process.resourcesPath || '',
-    'sidecar',
-    'viberate-sidecar.exe'
-  )
+  const resources = process.resourcesPath || ''
+  const bundledExe = path.join(resources, 'sidecar', 'viberate-sidecar.exe')
+  const env = {
+    ...process.env,
+    VIBERATE_PORT: String(SIDECAR_PORT),
+    VIBERATE_SIDECAR_LOG: logFile('sidecar-internal'),
+  }
+  const opts = { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env }
+
   if (fs.existsSync(bundledExe)) {
-    return { cmd: bundledExe, args: [], opts: { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true } }
+    env.VIBERATE_MODEL_DIR = path.join(resources, 'models', 'faster-whisper-medium')
+    return { cmd: bundledExe, args: [], opts }
   }
-  return {
-    cmd: 'python',
-    args: ['-m', 'sidecar.main'],
-    opts: { cwd: path.join(__dirname, '../..'), stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }
-  }
+  const root = path.join(__dirname, '../..')
+  env.VIBERATE_MODEL_DIR = path.join(root, 'models', 'faster-whisper-medium')
+  return { cmd: 'python', args: ['-m', 'sidecar.main'], opts: { ...opts, cwd: root } }
 }
 
 /**
- * Spawns the Python sidecar and waits until /health responds OK.
- * @returns {Promise<void>}
+ * Registers a callback for sidecar status changes ('ready' | 'error').
+ * @param {(status: string) => void} cb
+ */
+function onSidecarStatus(cb) {
+  statusListener = cb
+}
+
+async function isHealthy() {
+  try {
+    const res = await fetch(`${SIDECAR_URL}/health`)
+    return res.ok
+  } catch {
+    return false
+  }
+}
+
+function spawnSidecar() {
+  const { cmd, args, opts } = getSidecarSpawn()
+  log('sidecar', `starting ${cmd} ${args.join(' ')}`)
+  const child = spawn(cmd, args, opts)
+  proc = child
+
+  child.stdout.on('data', (d) => log('sidecar', d.toString().trimEnd()))
+  child.stderr.on('data', (d) => log('sidecar', d.toString().trimEnd()))
+  child.on('error', (err) => log('sidecar', 'spawn error:', err.message))
+
+  child.on('exit', async (code) => {
+    log('sidecar', 'exited with code', code)
+    if (proc === child) proc = null
+    if (stopping) return
+
+    // Another sidecar (e.g. one orphaned by a crash) is still serving the port — reuse it.
+    if (await isHealthy()) {
+      log('sidecar', 'port already served by a running sidecar, reusing it')
+      statusListener('ready')
+      return
+    }
+
+    statusListener('error')
+    if (restarts < MAX_RESTARTS) {
+      restarts++
+      log('sidecar', `restarting (attempt ${restarts}/${MAX_RESTARTS})`)
+      setTimeout(() => { startSidecar() }, 2000)
+    }
+  })
+
+  return child
+}
+
+/**
+ * Spawns the sidecar and waits for /health. Reports the outcome via onSidecarStatus.
+ * @returns {Promise<boolean>} true when the sidecar is ready
  */
 async function startSidecar() {
-  const { cmd, args, opts } = getSidecarSpawn()
-  proc = spawn(cmd, args, opts)
-
-  proc.stdout.on('data', (d) => {
-    if (process.env.NODE_ENV === 'development') {
-      console.log('[sidecar]', d.toString().trimEnd())
+  const child = spawnSidecar()
+  for (let i = 0; i < HEALTH_TIMEOUT_S; i++) {
+    if (child.exitCode !== null) return false   // exit handler reports and restarts
+    if (await isHealthy()) {
+      log('sidecar', 'ready')
+      statusListener('ready')
+      return true
     }
-  })
-
-  proc.stderr.on('data', (d) => {
-    if (process.env.NODE_ENV === 'development') {
-      console.error('[sidecar]', d.toString().trimEnd())
-    }
-  })
-
-  proc.on('exit', (code) => {
-    console.warn('[sidecar] exited with code', code)
-    proc = null
-  })
-
-  await waitForHealth()
-}
-
-/**
- * Polls GET /health until the sidecar is ready.
- * 40 retries × 500 ms = 20 s timeout.
- * @param {number} retries
- * @param {number} delayMs
- * @returns {Promise<void>}
- */
-async function waitForHealth(retries = 120, delayMs = 1000) {
-  for (let i = 0; i < retries; i++) {
-    try {
-      const res = await fetch(`${SIDECAR_URL}/health`)
-      if (res.ok) return
-    } catch {
-      /* not ready yet */
-    }
-    await new Promise((r) => setTimeout(r, delayMs))
+    await new Promise((r) => setTimeout(r, 1000))
   }
-  throw new Error('Viberate sidecar failed to start within 20s')
+  log('sidecar', `not ready after ${HEALTH_TIMEOUT_S}s`)
+  statusListener('error')
+  return false
 }
 
 /**
@@ -86,6 +117,7 @@ async function waitForHealth(retries = 120, delayMs = 1000) {
  * @returns {void}
  */
 function stopSidecar() {
+  stopping = true
   if (proc) {
     proc.kill()
     proc = null
@@ -104,28 +136,4 @@ async function captureWindow() {
   return res.json()
 }
 
-/**
- * Posts audio to the sidecar for transcription.
- * Uses native FormData + Blob (Node 20 / Electron 29).
- * @param {Buffer} audioBuffer  Raw WAV audio bytes
- * @param {number} hwnd         Window handle returned by captureWindow()
- * @returns {Promise<{ text: string, language: string, duration: number }>}
- */
-async function transcribe(audioBuffer, hwnd) {
-  const form = new FormData()
-  form.append('audio', new Blob([audioBuffer], { type: 'audio/wav' }), 'clip.wav')
-  form.append('hwnd', String(hwnd))
-
-  // Do NOT set Content-Type manually — fetch fills in the multipart boundary.
-  const res = await fetch(`${SIDECAR_URL}/transcribe`, {
-    method: 'POST',
-    body: form
-  })
-
-  if (!res.ok) {
-    throw new Error(`/transcribe failed: ${res.status}`)
-  }
-  return res.json()
-}
-
-module.exports = { startSidecar, stopSidecar, captureWindow, transcribe }
+module.exports = { startSidecar, stopSidecar, captureWindow, onSidecarStatus, SIDECAR_PORT }

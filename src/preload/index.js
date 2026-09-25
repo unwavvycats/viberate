@@ -1,4 +1,3 @@
-// src/preload/index.js
 const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('viberate', {
@@ -10,8 +9,8 @@ contextBridge.exposeInMainWorld('viberate', {
     ipcRenderer.on('viberate:start-recording', () => cb())
   },
 
-  // cb receives { hwnd: number } — Task 8 sends hwnd in this event so Task 12
-  // can pass it directly to /transcribe, eliminating a second /capture-window call.
+  // cb receives { hwnd: number, language: string } so the renderer can pass
+  // them straight to /transcribe, avoiding a second /capture-window call.
   onStopRecording: (cb) => {
     ipcRenderer.removeAllListeners('viberate:stop-recording')
     ipcRenderer.on('viberate:stop-recording', (_, data) => cb(data))
@@ -27,5 +26,13 @@ contextBridge.exposeInMainWorld('viberate', {
   notifyTranscriptionDone: (result) => ipcRenderer.send('viberate:transcription-done', result),
   notifyTranscriptionError: (msg) => ipcRenderer.send('viberate:transcription-error', msg),
   openSettings: () => ipcRenderer.send('viberate:open-settings'),
+  openLogs: () => ipcRenderer.send('viberate:open-logs'),
+
+  // Settings — persisted by the main process
+  getSettings: () => ipcRenderer.invoke('viberate:get-settings'),
   setLanguage: (lang) => ipcRenderer.send('viberate:set-language', lang),
+  setHotkey: (accel) => ipcRenderer.invoke('viberate:set-hotkey', accel),
+  pauseHotkey: () => ipcRenderer.send('viberate:pause-hotkey'),
+  resumeHotkey: () => ipcRenderer.send('viberate:resume-hotkey'),
+  setOpenAtLogin: (on) => ipcRenderer.send('viberate:set-open-at-login', on),
 })

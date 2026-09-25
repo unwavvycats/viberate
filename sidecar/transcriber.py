@@ -7,8 +7,10 @@ from faster_whisper import WhisperModel
 
 
 class WhisperTranscriber:
-    def __init__(self, model_size: str = "small", compute_type: str = "int8"):
-        self._model = WhisperModel(model_size, device="cpu", compute_type=compute_type)
+    def __init__(self, model_size: str = "small", compute_type: str = "int8", cpu_threads: int = 0):
+        # model_size is a model name ("medium") or a path to a local model directory.
+        # cpu_threads=0 lets CTranslate2 pick its default (4 threads).
+        self._model = WhisperModel(model_size, device="cpu", compute_type=compute_type, cpu_threads=cpu_threads)
 
     def transcribe(self, audio_bytes: bytes, language: str = "auto") -> dict:
         """Transcribe raw audio bytes (WAV/WebM). Returns {text, language, duration}.

@@ -1,19 +1,20 @@
 {
   "name": "viberate",
-  "version": "0.1.0",
-  "description": "Push-to-talk dictation app",
+  "version": "0.2.0",
+  "description": "Offline push-to-talk dictation app for Windows",
+  "author": "Farhan Fathurrahman",
   "main": "out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
-    "build:sidecar": "pyinstaller sidecar.spec --distpath sidecar/dist --workpath sidecar/build --noconfirm",
-    "dist": "npm run build:sidecar && npm run build && electron-builder",
-    "test": "vitest run"
-  },
-  "dependencies": {
-    "@fontsource/archivo": "^5.0.18"
+    "build:sidecar": "python -m PyInstaller sidecar.spec --distpath sidecar/dist --workpath sidecar/build --noconfirm",
+    "dist": "npm run fetch:model && npm run build:sidecar && npm run build && electron-builder",
+    "test": "vitest run",
+    "fetch:model": "python scripts/fetch_model.py",
+    "test:python": "python -m pytest -q"
   },
   "devDependencies": {
+    "@fontsource/archivo": "^5.0.18",
     "@testing-library/jest-dom": "^6.4.2",
     "@testing-library/react": "^14.2.1",
     "@vitejs/plugin-react": "^4.2.1",
@@ -39,14 +40,37 @@
       "oneClick": true,
       "perMachine": false,
       "createDesktopShortcut": false,
-      "createStartMenuShortcut": true
+      "createStartMenuShortcut": true,
+      "include": "build/installer.nsh",
+      "runAfterFinish": true,
+      "shortcutName": "Viberate"
     },
     "directories": {
       "output": "release"
     },
     "extraResources": [
-      { "from": "resources/icons", "to": "icons" },
-      { "from": "sidecar/dist/viberate-sidecar", "to": "sidecar", "filter": ["**/*"] }
+      {
+        "from": "resources/icons",
+        "to": "icons"
+      },
+      {
+        "from": "sidecar/dist/viberate-sidecar",
+        "to": "sidecar",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "models/faster-whisper-medium",
+        "to": "models/faster-whisper-medium",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "files": [
+      "out/**/*",
+      "package.json"
     ]
   }
 }
