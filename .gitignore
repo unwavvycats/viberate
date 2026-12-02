@@ -1,0 +1,14 @@
+node_modules/
+out/
+dist/
+release/
+sidecar/dist/
+sidecar/build/
+__pycache__/
+*.pyc
+*.pyo
+.env
+*.egg-info/
+.venv/
+venv/
+models/
