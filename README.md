@@ -9,7 +9,7 @@ There are three ways to get it running. Pick one:
 | Option | Who it's for | What you need |
 | --- | --- | --- |
 | [A. Download the installer](#option-a-download-the-installer) | Just want to use it | Windows 10/11, ~3 GB free disk |
-| [B. Let Claude Code set it up](#option-b-let-claude-code-set-it-up) | Want to build it yourself without reading docs | Windows, [Claude Code](https://claude.com/claude-code), Git |
+| [B. Let Claude Code set it up](#option-b-let-claude-code-set-it-up) | Want Claude to do it for you: copy, paste, done | Windows, [Claude Code](https://claude.com/claude-code) |
 | [C. Build it yourself](#option-c-build-it-yourself) | Developers | Everything in [Prerequisites](#prerequisites) |
 
 ---
@@ -26,24 +26,41 @@ You don't need Python, Node or anything else installed for this option.
 
 ## Option B: Let Claude Code set it up
 
-The repo includes a [`CLAUDE.md`](CLAUDE.md) that tells Claude Code how to check your machine, install what's missing, and build or run the app.
+Open **Claude Code** (the **Code** tab in the Claude desktop app, or run `claude` in a terminal) in any folder and paste one of the prompts below. It has to be Claude Code, not a regular Claude chat, because Claude needs to run commands on your PC. You don't need to clone anything first.
 
-1. Install [Git for Windows](https://git-scm.com/download/win) and [Claude Code](https://claude.com/claude-code) if you don't have them.
-2. Clone the repo and open Claude Code in it:
+The prompts are in Bahasa Indonesia; Claude will answer in Bahasa Indonesia too. You can write them in English if you prefer.
 
-   ```powershell
-   git clone https://github.com/unwavvycats/viberate.git
-   cd viberate
-   claude
-   ```
+### Prompt 1: just want to use it (recommended, ~5 minutes)
 
-   (Or open the `viberate` folder in the Claude desktop app's Code tab.)
-3. Paste one of these prompts:
+Downloads the ready-made installer. Nothing else needs to be installed.
 
-   - **Build me an installer:** `Set up VibeRate on this PC and build the installer for me. Check prerequisites first and tell me what's missing before installing anything.`
-   - **Just run it from source:** `Set up VibeRate on this PC and run it in dev mode.`
+```text
+Tolong bantu saya install VibeRate, aplikasi dikte suara offline untuk Windows, dari https://github.com/unwavvycats/viberate.
 
-Claude will run `scripts/setup.ps1` to check prerequisites, ask before installing anything, then build or launch the app.
+1. Download file installer dari rilis terbaru (https://github.com/unwavvycats/viberate/releases/latest, file Viberate-Setup-<versi>.exe, ukurannya sekitar 1.5 GB) ke folder Downloads saya, lalu buka folder Downloads di File Explorer.
+2. Jangan jalankan installernya. Saya double-click sendiri.
+3. Setelah itu jelaskan singkat dalam bahasa Indonesia: cara lewati peringatan SmartScreen (More info → Run anyway), tunggu badge Engine "Ready" di Settings, lalu pakai Ctrl + Alt + D untuk mulai dan stop rekam.
+```
+
+### Prompt 2: build it yourself from source (~15–30 minutes)
+
+Clones the repo, checks and installs the [prerequisites](#prerequisites) (asking you first), then builds the installer. Needs about 6 GB free disk.
+
+```text
+Tolong bantu saya build VibeRate dari source di PC ini. Repo: https://github.com/unwavvycats/viberate
+
+1. Clone repo itu ke folder viberate di home folder saya (kalau sudah ada, git pull saja). Kalau Git belum terinstall, minta izin saya dulu untuk install lewat winget.
+2. Baca CLAUDE.md di repo itu dan ikuti instruksinya.
+3. Jalankan cek prasyarat dulu (scripts\setup.ps1 -CheckOnly). Kasih tahu saya apa yang kurang, dan minta izin sebelum install apa pun.
+4. Kalau semua sudah siap, install dependensinya dan build installer-nya (npm run dist). Prosesnya lama dan download model 1.5 GB, jadi jalankan di background.
+5. Kasih tahu lokasi lengkap file .exe hasilnya. Jangan jalankan installernya, saya double-click sendiri.
+
+Jelaskan semuanya dalam bahasa Indonesia yang simpel, saya bukan developer.
+```
+
+If Claude says `python` opens the **Microsoft Store alias**, switch off `python.exe` and `python3.exe` under *Windows Settings → Apps → Advanced app settings → App execution aliases*, restart Claude Code, and tell it to continue. Claude will walk you through it.
+
+Behind the scenes, Claude follows [`CLAUDE.md`](CLAUDE.md) and uses `scripts/setup.ps1` to check your machine.
 
 ## Option C: Build it yourself
 
