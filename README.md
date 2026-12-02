@@ -28,18 +28,18 @@ You don't need Python, Node or anything else installed for this option.
 
 Open **Claude Code** (the **Code** tab in the Claude desktop app, or run `claude` in a terminal) in any folder and paste one of the prompts below. It has to be Claude Code, not a regular Claude chat, because Claude needs to run commands on your PC. You don't need to clone anything first.
 
-The prompts are in Bahasa Indonesia; Claude will answer in Bahasa Indonesia too. You can write them in English if you prefer.
+Claude replies in whatever language you write in, so feel free to translate the prompt into Bahasa Indonesia.
 
 ### Prompt 1: just want to use it (recommended, ~5 minutes)
 
 Downloads the ready-made installer. Nothing else needs to be installed.
 
 ```text
-Tolong bantu saya install VibeRate, aplikasi dikte suara offline untuk Windows, dari https://github.com/unwavvycats/viberate.
+Please help me install VibeRate, an offline voice dictation app for Windows, from https://github.com/unwavvycats/viberate.
 
-1. Download file installer dari rilis terbaru (https://github.com/unwavvycats/viberate/releases/latest, file Viberate-Setup-<versi>.exe, ukurannya sekitar 1.5 GB) ke folder Downloads saya, lalu buka folder Downloads di File Explorer.
-2. Jangan jalankan installernya. Saya double-click sendiri.
-3. Setelah itu jelaskan singkat dalam bahasa Indonesia: cara lewati peringatan SmartScreen (More info → Run anyway), tunggu badge Engine "Ready" di Settings, lalu pakai Ctrl + Alt + D untuk mulai dan stop rekam.
+1. Download the installer from the latest release (https://github.com/unwavvycats/viberate/releases/latest, the file Viberate-Setup-<version>.exe, about 1.5 GB) into my Downloads folder, then open my Downloads folder in File Explorer.
+2. Don't run the installer. I'll double-click it myself.
+3. Then briefly explain: how to get past the SmartScreen warning (More info → Run anyway), waiting for the Engine badge in Settings to say "Ready", and using Ctrl + Alt + D to start and stop recording.
 ```
 
 ### Prompt 2: build it yourself from source (~15–30 minutes)
@@ -47,15 +47,15 @@ Tolong bantu saya install VibeRate, aplikasi dikte suara offline untuk Windows, 
 Clones the repo, checks and installs the [prerequisites](#prerequisites) (asking you first), then builds the installer. Needs about 6 GB free disk.
 
 ```text
-Tolong bantu saya build VibeRate dari source di PC ini. Repo: https://github.com/unwavvycats/viberate
+Please help me build VibeRate from source on this PC. Repo: https://github.com/unwavvycats/viberate
 
-1. Clone repo itu ke folder viberate di home folder saya (kalau sudah ada, git pull saja). Kalau Git belum terinstall, minta izin saya dulu untuk install lewat winget.
-2. Baca CLAUDE.md di repo itu dan ikuti instruksinya.
-3. Jalankan cek prasyarat dulu (scripts\setup.ps1 -CheckOnly). Kasih tahu saya apa yang kurang, dan minta izin sebelum install apa pun.
-4. Kalau semua sudah siap, install dependensinya dan build installer-nya (npm run dist). Prosesnya lama dan download model 1.5 GB, jadi jalankan di background.
-5. Kasih tahu lokasi lengkap file .exe hasilnya. Jangan jalankan installernya, saya double-click sendiri.
+1. Clone the repo into a folder called viberate in my home folder (if it's already there, just git pull). If Git isn't installed, ask me before installing it with winget.
+2. Read CLAUDE.md in the repo and follow its instructions.
+3. Run the prerequisite check first (scripts\setup.ps1 -CheckOnly). Tell me what's missing, and ask me before installing anything.
+4. Once everything is ready, install the dependencies and build the installer (npm run dist). It takes a while and downloads a 1.5 GB model, so run it in the background.
+5. Tell me the full path of the resulting .exe. Don't run the installer. I'll double-click it myself.
 
-Jelaskan semuanya dalam bahasa Indonesia yang simpel, saya bukan developer.
+Explain everything in simple terms. I'm not a developer.
 ```
 
 If Claude says `python` opens the **Microsoft Store alias**, switch off `python.exe` and `python3.exe` under *Windows Settings → Apps → Advanced app settings → App execution aliases*, restart Claude Code, and tell it to continue. Claude will walk you through it.
