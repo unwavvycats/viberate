@@ -37,7 +37,9 @@ class WhisperTranscriber:
         try:
             segments, info = self._model.transcribe(
                 tmp_path,
-                beam_size=5,
+                # Greedy decoding: ~10% faster than beam_size=5 on CPU with the
+                # medium model, same text on our test clip.
+                beam_size=1,
                 language=lang_param,
                 initial_prompt=prompt,
                 condition_on_previous_text=False,
